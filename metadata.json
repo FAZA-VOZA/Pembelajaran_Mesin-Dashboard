@@ -1,0 +1,6 @@
+{
+  "name": "Analisis Sentimen Ulasan Produk",
+  "description": "Dashboard analitik, perbandingan model (Decision Tree, Bidirectional LSTM + Keras Tuner, IndoBERT), dan evaluasi sentimen ulasan berbasis Streamlit Python.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
