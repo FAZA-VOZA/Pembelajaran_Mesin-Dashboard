@@ -167,9 +167,9 @@ def cached_preprocessing(raw_df: pd.DataFrame, review_col: str) -> dict:
 
 
 @st.cache_resource(show_spinner=False)
-def cached_experiment_1(df_clean_hash: int, prep: dict) -> dict:
+def cached_experiment_1(df_clean_hash: int, _prep: dict) -> dict:
     _ = df_clean_hash
-    return train_experiment_1_decision_trees(prep)
+    return train_experiment_1_decision_trees(_prep)
 
 
 @st.cache_data(show_spinner=False)
@@ -245,33 +245,38 @@ with st.sidebar:
 
 
 # ==================================================================
-# PROSES DATA & MODEL
-# ==================================================================
-with st.spinner("Menyiapkan data dan metrik evaluasi..."):
-    prep = cached_preprocessing(raw_df, selected_review_col)
-    df_raw = prep["df_raw"]
-    df_clean = prep["df_clean"]
-    X_train = prep["X_train"]
-    X_test = prep["X_test"]
-    y_train = prep["y_train"]
-    y_test = prep["y_test"]
-    X_train_balanced = prep["X_train_balanced"]
-    y_train_balanced = prep["y_train_balanced"]
-
-    df_hash = hash((len(df_clean), selected_review_col, str(df_clean["Ulasan_Clean"].iloc[:5].tolist())))
-    exp1_out = cached_experiment_1(df_hash, prep)
-    ref_out = cached_reference_results()
-
-all_scenarios = {}
-all_scenarios.update(exp1_out["scenarios"])
-all_scenarios.update(ref_out["scenarios"])
-
-
-# ==================================================================
 # HEADER UTAMA SEDERHANA
 # ==================================================================
 st.title("Dashboard Evaluasi Sentimen Ulasan")
 st.caption(f"{dataset_source_label} · Tema: {selected_theme_name} · 4 Kelas Sentimen")
+
+
+# ==================================================================
+# PROSES DATA & MODEL
+# ==================================================================
+try:
+    with st.spinner("Menyiapkan data dan metrik evaluasi..."):
+        prep = cached_preprocessing(raw_df, selected_review_col)
+        df_raw = prep["df_raw"]
+        df_clean = prep["df_clean"]
+        X_train = prep["X_train"]
+        X_test = prep["X_test"]
+        y_train = prep["y_train"]
+        y_test = prep["y_test"]
+        X_train_balanced = prep["X_train_balanced"]
+        y_train_balanced = prep["y_train_balanced"]
+
+        df_hash = hash((len(df_clean), selected_review_col, str(df_clean["Ulasan_Clean"].iloc[:5].tolist())))
+        exp1_out = cached_experiment_1(df_hash, prep)
+        ref_out = cached_reference_results()
+except Exception as exc:
+    st.error("Terjadi kendala saat memproses dataset atau melatih model.")
+    st.exception(exc)
+    st.stop()
+
+all_scenarios = {}
+all_scenarios.update(exp1_out["scenarios"])
+all_scenarios.update(ref_out["scenarios"])
 
 tab_ringkasan, tab_model, tab_matriks, tab_ulasan, tab_uji = st.tabs(
     [
@@ -462,15 +467,11 @@ with tab_model:
         st.plotly_chart(fig_bar, use_container_width=True)
 
         st.markdown("#### Ringkasan Angka Semua Model")
+        comp_display_df = comp_df.copy()
+        for metric_col in ["Accuracy", "Precision", "Recall", "F1-Score"]:
+            comp_display_df[metric_col] = comp_display_df[metric_col].map(lambda v: f"{v * 100:.2f}%")
         st.dataframe(
-            comp_df.style.format(
-                {
-                    "Accuracy": "{:.2%}",
-                    "Precision": "{:.2%}",
-                    "Recall": "{:.2%}",
-                    "F1-Score": "{:.2%}",
-                }
-            ),
+            comp_display_df,
             use_container_width=True,
             hide_index=True,
         )
@@ -541,16 +542,14 @@ with tab_matriks:
             rep_rows.append(
                 {
                     "Kelas": lbl,
-                    "Precision": r.get("precision", 0.0),
-                    "Recall": r.get("recall", 0.0),
-                    "F1-Score": r.get("f1-score", 0.0),
-                    "Jumlah Uji": int(r.get("support", 0)),
+                    "Precision": f"{r.get('precision', 0.0) * 100:.2f}%",
+                    "Recall": f"{r.get('recall', 0.0) * 100:.2f}%",
+                    "F1-Score": f"{r.get('f1-score', 0.0) * 100:.2f}%",
+                    "Jumlah Uji": f"{int(r.get('support', 0)):,}",
                 }
             )
         st.dataframe(
-            pd.DataFrame(rep_rows).style.format(
-                {"Precision": "{:.2%}", "Recall": "{:.2%}", "F1-Score": "{:.2%}", "Jumlah Uji": "{:,d}"}
-            ),
+            pd.DataFrame(rep_rows),
             use_container_width=True,
             hide_index=True,
         )
