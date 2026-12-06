@@ -4,6 +4,7 @@ import {
   buildSampleDataset,
   cleanTextTrace,
   labelSentiment,
+  LORA_CONFIG_SUMMARY,
   LSTM_HISTORIES,
   ReviewRecord,
   SCENARIO_RESULTS,
@@ -226,6 +227,7 @@ export default function App() {
   const [inputReview, setInputReview] = useState<string>(PRESET_REVIEWS[0].text);
   const [predictModelChoice, setPredictModelChoice] = useState<string>('Skenario 3B: IndoBERT (Augmentasi)');
   const [showCleanSteps, setShowCleanSteps] = useState<boolean>(false);
+  const [showLoraDetails, setShowLoraDetails] = useState<boolean>(false);
 
   const sentimentColor = (lbl: SentimentClass) => {
     if (theme.isDark) {
@@ -694,6 +696,7 @@ export default function App() {
                   <option value="Eksperimen 2: Bidirectional LSTM">Bidirectional LSTM</option>
                   <option value="Eksperimen 2: LSTM Keras Tuner">LSTM Keras Tuner</option>
                   <option value="Eksperimen 3: IndoBERT">IndoBERT</option>
+                  <option value="Eksperimen 4: IndoBERT + LoRA">IndoBERT + LoRA (PEFT)</option>
                 </select>
 
                 <div
@@ -806,6 +809,85 @@ export default function App() {
                   </tbody>
                 </table>
               </div>
+            </section>
+
+            <section className={`p-5 ${theme.surfaceClass}`} style={theme.surfaceStyle}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold">Ringkasan Efisiensi IndoBERT + LoRA (PEFT)</h3>
+                  <p className="text-xs mt-1" style={{ color: theme.textMuted }}>
+                    Fine-tuning ringan pada modul attention ({LORA_CONFIG_SUMMARY.targetModules.join(', ')}) dengan{' '}
+                    <span className="font-mono">{LORA_CONFIG_SUMMARY.trainableParams}</span>
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowLoraDetails((v) => !v)}
+                  className="text-xs font-medium hover:underline cursor-pointer"
+                  style={{ color: theme.accentHex }}
+                >
+                  {showLoraDetails ? 'Sembunyikan rincian LoRA' : 'Lihat rincian parameter & loss LoRA'}
+                </button>
+              </div>
+
+              {showLoraDetails && (
+                <div className="mt-5 pt-5 border-t grid grid-cols-1 lg:grid-cols-12 gap-6" style={{ borderColor: theme.borderColor }}>
+                  <div className="lg:col-span-6 space-y-2 text-xs">
+                    <div className="font-semibold mb-2">Konfigurasi PEFT LoraConfig</div>
+                    {[
+                      ['Model Dasar', LORA_CONFIG_SUMMARY.baseModel],
+                      ['Skenario Data', `${LORA_CONFIG_SUMMARY.skenarioData} (${LORA_CONFIG_SUMMARY.subsetSize.toLocaleString('id-ID')} latih)`],
+                      ['Rank (r) / Alpha', `r = ${LORA_CONFIG_SUMMARY.r}, lora_alpha = ${LORA_CONFIG_SUMMARY.loraAlpha}`],
+                      ['Dropout & Target', `dropout = ${LORA_CONFIG_SUMMARY.loraDropout} · [${LORA_CONFIG_SUMMARY.targetModules.join(', ')}]`],
+                      ['Optimizer & Epoch', `${LORA_CONFIG_SUMMARY.learningRate} · ${LORA_CONFIG_SUMMARY.epochs} Epoch`],
+                    ].map(([k, v]) => (
+                      <div
+                        key={k}
+                        className="flex items-center justify-between gap-4 py-1.5 border-b last:border-b-0"
+                        style={{ borderColor: theme.borderColor }}
+                      >
+                        <span style={{ color: theme.textMuted }}>{k}</span>
+                        <span className="font-mono text-right">{v}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="lg:col-span-6">
+                    <div className="text-xs font-semibold mb-2">Perbandingan Training Loss per Epoch</div>
+                    <div className="overflow-x-auto border rounded-lg" style={{ borderColor: theme.borderColor }}>
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b" style={{ ...theme.subSurfaceStyle, color: theme.textMuted }}>
+                            <th className="py-2 px-3 font-semibold">Epoch</th>
+                            <th className="py-2 px-3 font-semibold text-right">IndoBERT 3A</th>
+                            <th className="py-2 px-3 font-semibold text-right">IndoBERT 3B</th>
+                            <th className="py-2 px-3 font-semibold text-right">LoRA 4A</th>
+                            <th className="py-2 px-3 font-semibold text-right">LoRA 4B</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {LORA_CONFIG_SUMMARY.epochLosses.map((row) => (
+                            <tr key={row.epoch} className="border-b last:border-b-0" style={{ borderColor: theme.borderColor }}>
+                              <td className="py-2 px-3 font-mono tabular-nums">Epoch {row.epoch}</td>
+                              <td className="py-2 px-3 text-right font-mono tabular-nums" style={{ color: theme.textMuted }}>
+                                {row.full3A.toFixed(4)}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono tabular-nums" style={{ color: theme.textMuted }}>
+                                {row.full3B.toFixed(4)}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono tabular-nums" style={{ color: theme.secondaryHex }}>
+                                {row.lora4A.toFixed(4)}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono tabular-nums font-semibold" style={{ color: theme.accentHex }}>
+                                {row.lora4B.toFixed(4)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
             </section>
           </div>
         )}

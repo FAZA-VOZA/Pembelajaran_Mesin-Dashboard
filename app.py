@@ -399,6 +399,7 @@ with tab_model:
                 "Eksperimen 2: Bidirectional LSTM",
                 "Eksperimen 2: LSTM Keras Tuner",
                 "Eksperimen 3: IndoBERT",
+                "Eksperimen 4: IndoBERT + LoRA",
             ],
         )
     with f2:
@@ -474,17 +475,22 @@ with tab_model:
             hide_index=True,
         )
 
-        with st.expander("Lihat Detail Teknis Keras Tuner & IndoBERT"):
+        with st.expander("Lihat Detail Teknis Keras Tuner, IndoBERT & LoRA (PEFT)"):
             hp_rows = [{"Skenario": k, **v} for k, v in ref_out["tuner_best_hps"].items()]
             st.markdown("**Hyperparameter Optimal LSTM (`keras_tuner`):**")
             st.dataframe(pd.DataFrame(hp_rows), use_container_width=True, hide_index=True)
+
+            if "lora_config" in ref_out:
+                st.markdown("**Konfigurasi PEFT LoRA pada IndoBERT:**")
+                lora_rows = [{"Parameter": k, "Nilai": str(v)} for k, v in ref_out["lora_config"].items()]
+                st.dataframe(pd.DataFrame(lora_rows), use_container_width=True, hide_index=True)
 
             bert_rows = [
                 {"Skenario": sc, "Epoch": ep, "Train Loss": loss_val}
                 for sc, h in ref_out["indobert_history"].items()
                 for ep, loss_val in zip(h["epoch"], h["train_loss"])
             ]
-            st.markdown("**Loss Pelatihan IndoBERT (`indobenchmark/indobert-base-p2`):**")
+            st.markdown("**Loss Pelatihan IndoBERT & LoRA (`indobenchmark/indobert-base-p2`):**")
             st.dataframe(pd.DataFrame(bert_rows), use_container_width=True, hide_index=True)
 
 
@@ -670,6 +676,8 @@ with tab_uji:
         "Skenario 2B: LSTM (Augmentasi)",
         "Skenario 3A: IndoBERT (Non-Augmentasi)",
         "Skenario 3B: IndoBERT (Augmentasi)",
+        "Skenario 4A: IndoBERT + LoRA (Non-Augmentasi)",
+        "Skenario 4B: IndoBERT + LoRA (Augmentasi)",
     ]
     chosen_predict_model = st.selectbox("Pilih Model Prediksi", options=model_predict_options, index=0)
 

@@ -7,8 +7,9 @@ plotly>=5.22.0
 matplotlib>=3.8.0
 seaborn>=0.13.0
 joblib>=1.3.0
-# Opsional untuk memuat / melatih model Deep Learning & IndoBERT secara lokal:
+# Opsional untuk memuat / melatih model Deep Learning, IndoBERT & LoRA (PEFT) secara lokal:
 # tensorflow>=2.15.0
 # keras-tuner>=1.4.6
 # torch>=2.2.0
 # transformers>=4.40.0
+# peft>=0.10.0

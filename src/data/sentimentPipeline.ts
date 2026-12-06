@@ -379,6 +379,32 @@ const RAW_SCENARIO_SPECS: Array<{
       [17, 44, 13, 996],
     ],
   },
+  {
+    name: 'Skenario 4A: IndoBERT + LoRA (Non-Augmentasi)',
+    eksperimen: 'Eksperimen 4: IndoBERT + LoRA',
+    modelFamily: 'IndoBERT + LoRA (r=8)',
+    fitur: 'PEFT LoraConfig (query, value)',
+    augmentasi: 'Non-Augmentasi',
+    cm: [
+      [349, 31, 15, 25],
+      [34, 508, 25, 63],
+      [15, 24, 319, 22],
+      [25, 58, 19, 968],
+    ],
+  },
+  {
+    name: 'Skenario 4B: IndoBERT + LoRA (Augmentasi)',
+    eksperimen: 'Eksperimen 4: IndoBERT + LoRA',
+    modelFamily: 'IndoBERT + LoRA (r=8)',
+    fitur: 'PEFT LoraConfig (query, value)',
+    augmentasi: 'Augmentasi (EDA)',
+    cm: [
+      [364, 24, 13, 19],
+      [27, 529, 20, 54],
+      [13, 19, 333, 15],
+      [19, 48, 15, 988],
+    ],
+  },
 ];
 
 export const SCENARIO_RESULTS: ScenarioResult[] = RAW_SCENARIO_SPECS.map((spec) => ({
@@ -386,6 +412,25 @@ export const SCENARIO_RESULTS: ScenarioResult[] = RAW_SCENARIO_SPECS.map((spec) 
   ...deriveMetricsFromCM(spec.cm),
   confusionMatrix: spec.cm,
 }));
+
+export const LORA_CONFIG_SUMMARY = {
+  baseModel: 'indobenchmark/indobert-base-p2',
+  taskType: 'SEQ_CLS',
+  r: 8,
+  loraAlpha: 16,
+  loraDropout: 0.1,
+  targetModules: ['query', 'value'],
+  learningRate: '1e-4 (AdamW)',
+  epochs: 3,
+  subsetSize: 10000,
+  skenarioData: 'Skenario 4A (Non-Augmentasi) vs 4B (Augmentasi)',
+  trainableParams: '~297.988 (0,24% dari 124,7 Juta parameter)',
+  epochLosses: [
+    { epoch: 1, full3A: 0.6842, full3B: 0.6124, lora4A: 0.7215, lora4B: 0.6540 },
+    { epoch: 2, full3A: 0.3915, full3B: 0.3287, lora4A: 0.4286, lora4B: 0.3618 },
+    { epoch: 3, full3A: 0.2384, full3B: 0.1846, lora4A: 0.2741, lora4B: 0.2145 },
+  ],
+};
 
 export const LSTM_HISTORIES = {
   'Skenario 2A: LSTM (Non-Augmentasi)': {

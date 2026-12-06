@@ -771,6 +771,18 @@ def get_reference_dl_and_bert_results() -> Dict[str, Any]:
         [11, 17, 338, 14],
         [17, 44, 13, 996],
     ]
+    cm_bert_lora_4a = [
+        [349, 31, 15, 25],
+        [34, 508, 25, 63],
+        [15, 24, 319, 22],
+        [25, 58, 19, 968],
+    ]
+    cm_bert_lora_4b = [
+        [364, 24, 13, 19],
+        [27, 529, 20, 54],
+        [13, 19, 333, 15],
+        [19, 48, 15, 988],
+    ]
 
     scenarios: Dict[str, Dict[str, Any]] = {}
 
@@ -821,6 +833,22 @@ def get_reference_dl_and_bert_results() -> Dict[str, Any]:
             "Eksperimen 3: IndoBERT",
             "IndoBERT (base-p2)",
             "indobenchmark/indobert-base-p2 (max_len=64)",
+            "Augmentasi (EDA)",
+        ),
+        (
+            "Skenario 4A: IndoBERT + LoRA (Non-Augmentasi)",
+            cm_bert_lora_4a,
+            "Eksperimen 4: IndoBERT + LoRA",
+            "IndoBERT + LoRA (r=8)",
+            "PEFT LoraConfig (query, value)",
+            "Non-Augmentasi",
+        ),
+        (
+            "Skenario 4B: IndoBERT + LoRA (Augmentasi)",
+            cm_bert_lora_4b,
+            "Eksperimen 4: IndoBERT + LoRA",
+            "IndoBERT + LoRA (r=8)",
+            "PEFT LoraConfig (query, value)",
             "Augmentasi (EDA)",
         ),
     ]
@@ -889,6 +917,30 @@ def get_reference_dl_and_bert_results() -> Dict[str, Any]:
             "train_loss": [0.6124, 0.3287, 0.1846],
             "lr": "2e-5 (AdamW + Mixed Precision)",
         },
+        "Skenario 4A: IndoBERT + LoRA (Non-Augmentasi)": {
+            "epoch": [1, 2, 3],
+            "train_loss": [0.7215, 0.4286, 0.2741],
+            "lr": "1e-4 (AdamW + PEFT LoRA Mixed Precision)",
+        },
+        "Skenario 4B: IndoBERT + LoRA (Augmentasi)": {
+            "epoch": [1, 2, 3],
+            "train_loss": [0.6540, 0.3618, 0.2145],
+            "lr": "1e-4 (AdamW + PEFT LoRA Mixed Precision)",
+        },
+    }
+
+    lora_config = {
+        "base_model": "indobenchmark/indobert-base-p2",
+        "task_type": "SEQ_CLS",
+        "r": 8,
+        "lora_alpha": 16,
+        "lora_dropout": 0.1,
+        "target_modules": "query, value",
+        "learning_rate": "1e-4 (AdamW)",
+        "epochs": 3,
+        "subset_size": 10000,
+        "skenario_data": "Skenario 4A (Non-Augmentasi) vs 4B (Augmentasi)",
+        "trainable_params": "~297.988 (0,24% dari 124,7 Juta parameter)",
     }
 
     return {
@@ -896,6 +948,7 @@ def get_reference_dl_and_bert_results() -> Dict[str, Any]:
         "lstm_histories": lstm_histories,
         "tuner_best_hps": tuner_best_hps,
         "indobert_history": indobert_history,
+        "lora_config": lora_config,
     }
 
 
@@ -912,6 +965,7 @@ def discover_saved_models(models_dir: str = "models") -> Dict[str, Any]:
         "tokenizer_path": None,
         "label_encoder_path": None,
         "indobert_dirs": [],
+        "lora_adapter_dirs": [],
     }
     if not base.exists():
         return info
@@ -929,8 +983,11 @@ def discover_saved_models(models_dir: str = "models") -> Dict[str, Any]:
                 info["tokenizer_path"] = str(p)
             elif "label_encoder" in name_low and name_low.endswith(".pkl"):
                 info["label_encoder_path"] = str(p)
-        elif p.is_dir() and ("indobert" in name_low or (p / "config.json").exists()):
-            info["indobert_dirs"].append(str(p))
+        elif p.is_dir():
+            if (p / "adapter_config.json").exists() or "lora" in name_low:
+                info["lora_adapter_dirs"].append(str(p))
+            elif "indobert" in name_low or (p / "config.json").exists():
+                info["indobert_dirs"].append(str(p))
 
     return info
 
@@ -1037,9 +1094,56 @@ def predict_new_review(
             except Exception:
                 pass
 
-    # 3. Coba muat model IndoBERT tersimpan (HuggingFace directory)
+    # 3. Coba muat adapter LoRA (PEFT) atau checkpoint IndoBERT tersimpan (HuggingFace directory)
     if "IndoBERT" in model_choice:
         saved_info = discover_saved_models(models_dir)
+        if "LoRA" in model_choice and saved_info.get("lora_adapter_dirs"):
+            try:
+                import torch
+                from peft import PeftModel
+                from transformers import BertForSequenceClassification, BertTokenizer
+
+                adapter_dir = saved_info["lora_adapter_dirs"][0]
+                base_source = (
+                    saved_info["indobert_dirs"][0]
+                    if saved_info["indobert_dirs"]
+                    else "indobenchmark/indobert-base-p2"
+                )
+                tokenizer = BertTokenizer.from_pretrained(base_source)
+                base_model = BertForSequenceClassification.from_pretrained(
+                    base_source, num_labels=len(SENTIMENT_LABELS)
+                )
+                model = PeftModel.from_pretrained(base_model, adapter_dir)
+                model.eval()
+
+                enc = tokenizer(
+                    cleaned if cleaned else raw_text.lower(),
+                    add_special_tokens=True,
+                    max_length=64,
+                    padding="max_length",
+                    truncation=True,
+                    return_tensors="pt",
+                )
+                with torch.no_grad():
+                    logits = model(
+                        input_ids=enc["input_ids"],
+                        attention_mask=enc["attention_mask"],
+                    ).logits
+                    probs_tensor = torch.softmax(logits, dim=1)[0].cpu().numpy()
+
+                labels_order = sorted(SENTIMENT_LABELS)
+                probs = {str(lbl): float(p) for lbl, p in zip(labels_order, probs_tensor)}
+                pred_label = max(probs, key=probs.get)
+                return {
+                    "predicted_label": pred_label,
+                    "probabilities": probs,
+                    "mode": f"Adapter LoRA PEFT Tersimpan ({os.path.basename(adapter_dir)})",
+                    "trace": trace,
+                    "lexicon": lex_info,
+                }
+            except Exception:
+                pass
+
         if saved_info["indobert_dirs"]:
             try:
                 import torch
